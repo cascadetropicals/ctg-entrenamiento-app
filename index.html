@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#145c47">
+<meta name="color-scheme" content="light dark">
+<title>Entrenamiento</title>
+<link rel="manifest" href="manifest.webmanifest?v=1">
+<link rel="icon" href="icon.svg?v=1" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
+<script>try{var t=localStorage.getItem('en_theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app" class="app" hidden>
+  <header class="top">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><div class="bt"><h1>Entrenamiento</h1><div class="whoami" id="whoami"></div></div></div>
+    <div class="top-r">
+      <span id="pill" class="pill" role="status" aria-live="polite"><span class="dot"></span><span id="pillText">Saved</span></span>
+      <button id="userBtn" class="icon-btn user" type="button" aria-label="User menu" data-ta="User menu" aria-haspopup="true"><span id="userInit">?</span></button>
+    </div>
+  </header>
+  <main class="main" id="main"><div class="page" id="page"></div></main>
+</div>
+
+<div id="overlay" class="overlay" hidden></div>
+<div id="menu" class="menu" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="login" class="login" hidden>
+  <div class="card" id="loginCard">
+    <div class="logo big" aria-hidden="true"></div>
+    <h2>Entrenamiento</h2>
+    <p class="sub" data-t="Plant name training for the CTG team">Plant name training for the CTG team</p>
+    <div class="langsw" role="group" aria-label="Language" data-ta="Language"><button type="button" data-lang="es" aria-pressed="true">Español</button><button type="button" data-lang="en" aria-pressed="false">English</button></div>
+    <div id="loginMain" class="loginmain">
+    <p class="gstep" data-t="Sign in with Google to start">Sign in with Google to start</p>
+    <p id="loginErr" class="err" role="alert"></p>
+    <div id="gbox"><div id="gbtn"></div></div>
+    <div id="demoBox" hidden>
+      <p class="gstep" data-t="Demo mode: choose who you are">Demo mode: choose who you are</p>
+      <div class="seg"><button type="button" data-demo="1">Nivel 1</button><button type="button" data-demo="2">Nivel 2</button><button type="button" data-demo="3">Nivel 3</button></div>
+    </div>
+    </div>
+    <div id="whoBox" hidden>
+      <p class="gstep" data-t="Is this you?">Is this you?</p>
+      <div class="wname" id="whoName"></div><div class="wmail" id="whoMail"></div>
+      <button class="btn primary big" id="whoYes" type="button" data-t="Yes, this is me">Yes, this is me</button>
+      <button class="btn" id="whoNo" type="button" data-t="No, switch user">No, switch user</button>
+    </div>
+  </div>
+</div>
+<noscript>This app needs JavaScript.</noscript>
+<script type="module" src="main.js"></script>
+</body>
+</html>
