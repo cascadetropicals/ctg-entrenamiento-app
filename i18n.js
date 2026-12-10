@@ -7,6 +7,9 @@ export function setLang(l) { lang = l === 'en' ? 'en' : 'es'; try { localStorage
 document.documentElement.lang = lang;
 
 const ES = {
+  // pause / end
+  'Pause': 'Pausar', 'End quiz': 'Terminar quiz', 'End this quiz?': '¿Terminar este quiz?', 'Keep going': 'Seguir',
+  'The questions you answered are saved, but this quiz will not count in your results.': 'Las preguntas que respondiste quedan guardadas, pero este quiz no cuenta en tus resultados.',
   // status pill
   'Saved': 'Guardado', 'Saving…': 'Guardando…', 'Offline – try again': 'Sin conexión – inténtalo otra vez', 'Problem': 'Problema',
   // login

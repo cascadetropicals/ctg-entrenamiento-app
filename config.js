@@ -2,5 +2,5 @@
 export const CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbzqfuF4bHHtslzsU_eUA52_EyPbOo1YKDR7r_xsLE8VZ56uAflol702enThGux_q5YS/exec',
   APP_NAME: 'Entrenamiento',
-  VERSION: 'entren-v2'
+  VERSION: 'entren-v3'
 };

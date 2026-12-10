@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { S, login, loadMe, logout, dayExpired, subscribe } from './store.js';
+import { S, login, loadMe, logout, dayExpired, subscribe, flush, pump } from './store.js';
 import { mount, render, translateStatic, applyLang, toast } from './ui.js';
 import { t } from './i18n.js';
 import { isDemo, call } from './api.js';
@@ -27,7 +27,7 @@ async function enter() {
     if (dayExpired()) { logout(); return showLogin(t('New day: please sign in again.')); }
     $('#login').hidden = true; $('#app').hidden = false;
     mount(); render(); if (!started) { started = true; feedback.start(); }
-    try { await loadMe(); }
+    try { pump(); await flush(6000); await loadMe(); }
     catch (e) { if (e.auth) return showLogin(t('Please sign in again.')); /* offline: the home screen offers a retry */ }
     render();
   } finally { entering = false; }

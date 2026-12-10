@@ -1,6 +1,6 @@
 // Screens: home, question, feedback, result, user menu. One render() draws the current view from the store.
-import { S, startQuiz, submitAnswer, nextQuestion, toHome, loadMe, subscribe } from './store.js';
-import { t, tHello, tQuestion, tOutOf, tContinue, tLevel, getLang, setLang } from './i18n.js';
+import { S, startQuiz, submitAnswer, nextQuestion, toHome, loadMe, subscribe, flush, endQuiz, pump } from './store.js';
+import { t, tHello, tQuestion, tOutOf, tContinue, getLang, setLang } from './i18n.js';
 import { esc, fmtNum, norm } from './format.js';
 import * as feedback from './feedback.js';
 
@@ -13,7 +13,6 @@ export function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 3800);
 }
 const errText = e => (e && e.net ? t('No connection. Try again.') : t((e && e.message) || 'Could not sign in'));
-const levelText = l => t(l === 1 ? 'Pick the right name from 4 options.' : l === 2 ? 'Type the plant name and pick it from the list.' : 'Same as level 2, with all the plants.');
 const SPROUT = '<svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 54V32"/><path d="M32 36C22 36 15 29 14 20c11 0 18 6 18 16z"/><path d="M32 30c0-10 7-18 19-19 1 11-7 19-19 19z"/><path d="M20 54h24"/></svg>';
 
 export function translateStatic() {
@@ -42,7 +41,7 @@ function renderPill() {
 
 // ---------- views ----------
 function photoHtml(src, big) {
-  return `<div class="photo${big ? ' big' : ''}"><img src="${esc(src)}" alt="${esc(t('Plant photo'))}" decoding="async"><div class="nophoto">${esc(t('No photo'))}</div></div>`;
+  return `<div class="photo${big ? ' big' : ''}"><img src="${esc(src)}" alt="${esc(t('Plant photo'))}" decoding="async"${big ? ' fetchpriority="high"' : ''}><div class="nophoto">${esc(t('No photo'))}</div></div>`;
 }
 function homeHtml() {
   const me = S.me;
@@ -53,7 +52,6 @@ function homeHtml() {
     <div class="hero"><div class="bubble">${SPROUT}</div></div>
     <h2 class="hello">${esc(tHello(me.name))}</h2>
     <p class="welcome">${esc(welcome)}</p>
-    <div class="levelcard"><span class="lvbadge">${esc(tLevel(me.level))}</span><span class="lvtxt">${esc(levelText(me.level))}</span></div>
     <div class="stack">
       ${r ? `<button class="btn primary big" data-act="start" type="button">${esc(tContinue(r.answered, r.total))}</button><button class="btn" data-act="fresh" type="button">${esc(t('Start over'))}</button>`
         : `<button class="btn primary big" data-act="start" type="button">${esc(t('Start quiz'))}</button>`}
@@ -63,7 +61,7 @@ function homeHtml() {
 }
 function quizHtml() {
   const s = S.sess, q = s.questions[s.idx], pct = Math.round(s.idx / s.total * 100);
-  const head = `<div class="qhead"><span class="qcount">${esc(tQuestion(s.idx + 1, s.total))}</span><span class="tag">${esc(tLevel(s.level))}</span></div>
+  const head = `<div class="qhead"><span class="qcount">${esc(tQuestion(s.idx + 1, s.total))}</span><span class="qacts"><button class="lnk" type="button" data-act="pause">${esc(t('Pause'))}</button><button class="lnk" type="button" data-act="end">${esc(t('End quiz'))}</button></span></div>
     <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${s.total}" aria-valuenow="${s.idx}"><i style="width:${pct}%"></i></div>
     ${photoHtml(q.picture, true)}<h2 class="qtitle">${esc(t('Which plant is this?'))}</h2>`;
   if (s.level === 1) return `<section class="quiz">${head}<div class="opts" id="opts">${q.options.map(o => `<button class="opt" type="button" data-name="${esc(o)}">${esc(o)}</button>`).join('')}</div></section>`;
@@ -83,7 +81,7 @@ function feedbackHtml() {
   return `<section class="fb ${ok ? 'ok' : 'bad'}" role="status">
     ${burst}<h2>${esc(t(ok ? 'Correct!' : 'Not quite'))}</h2>
     ${photoHtml(q.picture, false)}
-    <p class="lbl">${esc(t('Correct answer'))}</p><p class="name">${esc(l.correctName)}</p>
+    <p class="lbl">${esc(t('Correct answer'))}</p><p class="name" id="fbName">${l.correctName == null ? '<span class="dots" aria-label="…">…</span>' : esc(l.correctName)}</p>
     ${ok ? '' : `<p class="mine">${esc(t('Your answer'))}: ${esc(l.chosen)}</p>`}
     <button class="btn primary big" id="next" type="button">${esc(t(last ? 'See result' : 'Next'))}</button>
   </section>`;
@@ -102,7 +100,7 @@ function resultHtml() {
 
 export function render() {
   const me = S.me;
-  $('#whoami').textContent = me ? me.name + ' · ' + tLevel(me.level) : '';
+  $('#whoami').textContent = me ? me.name : '';
   $('#userInit').textContent = ((me && me.name) || (S.user && S.user.name) || '?').trim().charAt(0).toUpperCase() || '?';
   renderPill();
   const page = $('#page'), v = S.view;
@@ -110,17 +108,19 @@ export function render() {
   $('#main').scrollTop = 0;
   page.querySelectorAll('.photo img').forEach(img => img.addEventListener('error', () => img.parentElement.classList.add('broken'), { once: true }));
   if (v === 'quiz' && S.sess.level >= 2) wireTypeahead();
-  if (v === 'quiz') preload(S.sess.idx + 1);
+  if (v === 'quiz' || v === 'feedback') preloadAhead();
   const f = page.querySelector('#next') || page.querySelector('[data-act=start]') || page.querySelector('[data-act=home]');
   if (f && v !== 'quiz') f.focus({ preventScroll: true });
 }
-function preload(i) { const q = S.sess && S.sess.questions[i]; if (q && q.picture) { const im = new Image(); im.src = q.picture; } }
+const warm = new Map();
+function preload(i) { const q = S.sess && S.sess.questions[i]; if (q && q.picture && !warm.has(q.picture)) { const im = new Image(); im.decoding = 'async'; im.src = q.picture; warm.set(q.picture, im); } }
+function preloadAhead() { const i = S.sess.idx; for (let k = 1; k <= 4; k++) preload(i + k); }
 
 // ---------- actions ----------
 async function doStart(fresh) {
   if (busy) return; busy = true;
   document.querySelectorAll('#page .btn').forEach(b => { b.disabled = true; });
-  try { await startQuiz(fresh); render(); if (S.sess.level >= 2 && matchMedia('(pointer:fine)').matches) { const i = $('#taIn'); if (i) i.focus(); } }
+  try { await startQuiz(fresh); for (let k = 1; k <= 4; k++) preload(S.sess.idx + k); render(); if (S.sess.level >= 2 && matchMedia('(pointer:fine)').matches) { const i = $('#taIn'); if (i) i.focus(); } }
   catch (e) { toast(errText(e)); render(); }
   busy = false;
 }
@@ -139,9 +139,37 @@ async function doAnswer(name, btn) {
 }
 async function doHome() {
   toHome(); render();
-  try { await loadMe(); } catch (e) { /* keep what we have */ }
+  try { await flush(8000); await loadMe(); } catch (e) { /* keep what we have */ }
   render();
 }
+
+// ---------- End quiz (own small sheet: no browser dialogs) ----------
+function confirmEnd() {
+  if (document.getElementById('endroot')) return;
+  const root = document.createElement('div'); root.className = 'fbov'; root.id = 'endroot';
+  root.innerHTML = `<div class="fbsheet" role="dialog" aria-modal="true" aria-labelledby="endt"><header><h2 id="endt">${esc(t('End this quiz?'))}</h2></header>
+    <div class="fbbody"><p class="fbq" style="font-weight:600;font-size:17px">${esc(t('The questions you answered are saved, but this quiz will not count in your results.'))}</p></div>
+    <footer><button class="btn" type="button" data-x="keep">${esc(t('Keep going'))}</button><button class="btn primary" type="button" data-x="end">${esc(t('End quiz'))}</button></footer></div>`;
+  document.body.append(root);
+  const close = () => root.remove();
+  root.addEventListener('click', async e => {
+    if (e.target === root) return close();
+    const b = e.target.closest('[data-x]'); if (!b) return;
+    if (b.dataset.x === 'keep') return close();
+    root.querySelectorAll('button').forEach(x => { x.disabled = true; });
+    await endQuiz(); close(); render();
+    try { await loadMe(); } catch (er) { /* keep what we have */ } render();
+  });
+  root.querySelector('[data-x=keep]').focus();
+}
+
+// the server copy of an answer arrived: fill in the correct name / result minutes without redrawing the screen
+subscribe((w, x) => {
+  if (w === 'dropped') return toast(t(x));
+  if (w !== 'answer' || !S.sess) return;
+  if (S.view === 'feedback') { const g = S.sess.got[S.sess.questions[S.sess.idx].slot], el = $('#fbName'); if (g && el && g.correctName != null) el.textContent = g.correctName; }
+  else if (S.view === 'result') render();
+});
 
 // ---------- typeahead (levels 2 and 3): type, then pick the plant from the list ----------
 function wireTypeahead() {
@@ -190,7 +218,7 @@ function wireTypeahead() {
 // ---------- user menu ----------
 export function openMenu() {
   const me = S.me || {}, m = $('#menu'), th = getTheme(), lg = getLang();
-  m.innerHTML = `<div class="who"><b>${esc(me.name || (S.user && S.user.name) || '')}</b><span>${esc(me.email || (S.user && S.user.email) || '')}</span>${me.level ? `<span>${esc(tLevel(me.level))}</span>` : ''}</div>
+  m.innerHTML = `<div class="who"><b>${esc(me.name || (S.user && S.user.name) || '')}</b><span>${esc(me.email || (S.user && S.user.email) || '')}</span></div>
     <div class="grp"><span>${esc(t('Language'))}</span><div class="seg"><button type="button" data-lang="es" aria-pressed="${lg === 'es'}">Español</button><button type="button" data-lang="en" aria-pressed="${lg === 'en'}">English</button></div></div>
     <div class="grp"><span>${esc(t('Theme'))}</span><div class="seg"><button type="button" data-theme="auto" aria-pressed="${th === 'auto'}">${esc(t('Automatic'))}</button><button type="button" data-theme="light" aria-pressed="${th === 'light'}">${esc(t('Light'))}</button><button type="button" data-theme="dark" aria-pressed="${th === 'dark'}">${esc(t('Dark'))}</button></div></div>
     <button class="act" type="button" data-act="feedback">${esc(t('Give feedback'))}</button>
@@ -216,6 +244,8 @@ export function mount() {
     else if (a.dataset.act === 'fresh') doStart(true);
     else if (a.dataset.act === 'home') doHome();
     else if (a.dataset.act === 'retry') doHome();
+    else if (a.dataset.act === 'pause') doHome();
+    else if (a.dataset.act === 'end') confirmEnd();
   });
   $('#userBtn').addEventListener('click', () => ($('#menu').hidden ? openMenu() : closeMenu()));
   $('#overlay').addEventListener('click', closeMenu);

@@ -8,6 +8,7 @@ const NAMES = ['Adenium obesum', 'Adromischus maculatus', 'Aeonium assorted', 'A
   'Succulent assorted - 10 per flat', 'Syngonium pod. Albo-Variegata', 'Tradescantia Nanouk', 'Zamioculcas zamiifolia'];
 const USERS = { 1: 'Ruth', 2: 'Omar', 3: 'Diana' };
 const norm = s => String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim();
+const sha = async s => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).map(b => b.toString(16).padStart(2, '0')).join('');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -28,11 +29,11 @@ const save = () => { try { sessionStorage.setItem('en_demo_db', JSON.stringify(d
 
 const who = token => { const m = /^demo-(\d)-(.+)$/.exec(token || ''); return m ? { level: Number(m[1]), name: m[2], email: m[2].toLowerCase() + '@example.com' } : null; };
 const payload = s => ({ sessionId: s.id, level: s.level, total: s.total, answered: s.rows.filter(r => r.chosen !== '').length, score: s.rows.filter(r => r.ok).length,
-  questions: s.rows.map(r => ({ slot: r.slot, picture: r.picture, options: r.options })), names: s.level >= 2 ? NAMES.slice().sort((a, b) => a.localeCompare(b)) : null });
+  questions: s.rows.map(r => ({ slot: r.slot, picture: r.picture, options: r.options, h: r.h })), names: s.level >= 2 ? NAMES.slice().sort((a, b) => a.localeCompare(b)) : null });
 const resumable = u => Object.values(db.sessions).reverse().find(s => s.emp === u.name && !s.done);
 
 // test hook (demo only): what the right answer of a slot is
-if (typeof window !== 'undefined') window.__demo = { correct: (sid, slot) => (db.sessions[sid] || { rows: [] }).rows[slot - 1].correct, sessions: () => db.sessions };
+if (typeof window !== 'undefined') window.__demo = { answerDelay: 0, failAnswers: 0, correct: (sid, slot) => (db.sessions[sid] || { rows: [] }).rows[slot - 1].correct, sessions: () => db.sessions };
 
 export async function handle(action, body, token) {
   await wait(40);
@@ -53,12 +54,19 @@ export async function handle(action, body, token) {
     const old = body.fresh ? null : resumable(u);
     if (old) return payload(old);
     const chosen = shuffle(PLANTS.slice()).slice(0, 30), id = Math.random().toString(16).slice(2, 10).padEnd(8, '0');
-    const rows = chosen.map((p, i) => ({ slot: i + 1, correct: p.n, picture: p.p, chosen: '', ok: false,
+    const rows = chosen.map((p, i) => ({ slot: i + 1, correct: p.n, picture: p.p, chosen: '', ok: false, h: '',
       options: u.level === 1 ? shuffle([p].concat(shuffle(PLANTS.filter(x => x.n !== p.n)).slice(0, 3))).map(x => x.n) : null }));
+    for (const r of rows) r.h = await sha(id + '|' + r.slot + '|' + norm(r.correct));
     db.sessions[id] = { id, emp: u.name, level: u.level, total: 30, rows, done: false, t0: Date.now() };
     save(); return payload(db.sessions[id]);
   }
+  if (action === 'end') {
+    const s = db.sessions[body.sessionId]; if (!s || s.emp !== u.name) return { error: 'Quiz not found. Please start again.' };
+    s.done = true; s.ended = true; save(); return { ok: true };
+  }
   if (action === 'answer') {
+    if (window.__demo.answerDelay) await wait(window.__demo.answerDelay);
+    if (window.__demo.failAnswers) { window.__demo.failAnswers--; throw Object.assign(new Error('offline'), { net: true }); }
     const s = db.sessions[body.sessionId]; if (!s || s.emp !== u.name) return { error: 'Quiz not found. Please start again.' };
     const r = s.rows[body.slot - 1]; if (!r) return { error: 'Quiz not found. Please start again.' };
     const finish = () => { const answered = s.rows.filter(x => x.chosen !== '').length, score = s.rows.filter(x => x.ok).length, done = answered >= s.total;
