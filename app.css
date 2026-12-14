@@ -74,6 +74,9 @@ button{cursor:pointer}
 .notice p{margin:0;color:var(--ink-2)}
 
 /* ---- quiz ---- */
+.levelcard{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+.lvbadge{flex:none;display:grid;place-items:center;min-width:64px;padding:10px 12px;border-radius:12px;background:var(--spruce);color:var(--on-spruce);font:700 15px/1.1 var(--display);text-align:center}
+.lvtxt{color:var(--ink-2);font-size:15px}
 .qhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .qcount{font-weight:700;color:var(--ink-2);font-size:14px}
 .tag{display:inline-block;font:700 12px/1 var(--font);padding:5px 8px;border-radius:6px;background:var(--line-2);color:var(--ink-2)}

@@ -1,6 +1,6 @@
 // Screens: home, question, feedback, result, user menu. One render() draws the current view from the store.
 import { S, startQuiz, submitAnswer, nextQuestion, toHome, loadMe, subscribe, flush, endQuiz, pump } from './store.js';
-import { t, tHello, tQuestion, tOutOf, tContinue, getLang, setLang } from './i18n.js';
+import { t, tHello, tQuestion, tOutOf, tContinue, tLevel, getLang, setLang } from './i18n.js';
 import { esc, fmtNum, norm } from './format.js';
 import * as feedback from './feedback.js';
 
@@ -40,6 +40,7 @@ function renderPill() {
 }
 
 // ---------- views ----------
+const levelText = l => t(l === 1 ? 'Pick the right name from 4 options.' : l === 2 ? 'Type the plant name and pick it from the list.' : 'Same as level 2, with all the plants.');
 function photoHtml(src, big) {
   return `<div class="photo${big ? ' big' : ''}"><img src="${esc(src)}" alt="${esc(t('Plant photo'))}" decoding="async"${big ? ' fetchpriority="high"' : ''}><div class="nophoto">${esc(t('No photo'))}</div></div>`;
 }
@@ -52,6 +53,7 @@ function homeHtml() {
     <div class="hero"><div class="bubble">${SPROUT}</div></div>
     <h2 class="hello">${esc(tHello(me.name))}</h2>
     <p class="welcome">${esc(welcome)}</p>
+    <div class="levelcard"><span class="lvbadge">${esc(tLevel(me.level))}</span><span class="lvtxt">${esc(levelText(me.level))}</span></div>
     <div class="stack">
       ${r ? `<button class="btn primary big" data-act="start" type="button">${esc(tContinue(r.answered, r.total))}</button><button class="btn" data-act="fresh" type="button">${esc(t('Start over'))}</button>`
         : `<button class="btn primary big" data-act="start" type="button">${esc(t('Start quiz'))}</button>`}
