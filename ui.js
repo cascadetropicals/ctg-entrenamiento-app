@@ -75,17 +75,33 @@ function quizHtml() {
     </div></section>`;
 }
 const CONFETTI = ['#177048', '#a86a0c', '#2159bd', '#c2372a', '#145c47', '#ac2f78'];
+// AppSheet had falling coloured stars + "¡Correcto!" on a right answer: same idea here (22 stars, 8 colours, repeating while the screen shows)
+const RAIN = ['mediumpurple', 'limegreen', 'hotpink', 'dodgerblue', 'gold', 'darkorange', 'green', 'crimson'];
+const rainHtml = () => `<div class="rain" aria-hidden="true">${Array.from({ length: 22 }, (_, i) => `<i style="left:${Math.round((i * 4.6 + (i * 37) % 9) % 100)}%;--c:${RAIN[i % RAIN.length]};--s:${12 + (i * 7) % 11}px;animation-duration:${(1.6 + ((i * 13) % 11) / 10).toFixed(1)}s;animation-delay:-${((i * 17) % 20) / 10}s"></i>`).join('')}</div>`;
+const AUTO_MS = 6000;
+let autoT = null;
+function armAuto() {
+  clearTimeout(autoT); autoT = null;
+  if (S.view !== 'feedback') return;
+  const tick = () => {
+    if (S.view !== 'feedback') return;
+    if (document.querySelector('#endroot, .fbov, #menu:not([hidden])')) { autoT = setTimeout(tick, 1000); return; } // a pop-up is open: wait
+    nextQuestion(); render();
+  };
+  autoT = setTimeout(tick, AUTO_MS);
+}
 function feedbackHtml() {
   const s = S.sess, l = s.last, q = s.questions[s.idx], ok = l.isCorrect, last = s.idx + 1 >= s.total;
   const burst = ok
     ? `<div class="burst"><div class="disc"><svg viewBox="0 0 40 40"><path class="tick" pathLength="1" d="M9 21l8 8 15-17"/></svg></div>${Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2, d = 52 + (i % 3) * 10; return `<i style="--x:${Math.round(Math.cos(a) * d)}px;--y:${Math.round(Math.sin(a) * d)}px;background:${CONFETTI[i % CONFETTI.length]}"></i>`; }).join('')}</div>`
     : `<div class="burst"><div class="disc bad"><svg viewBox="0 0 40 40"><path class="tick" pathLength="1" d="M12 12l16 16M28 12L12 28"/></svg></div></div>`;
   return `<section class="fb ${ok ? 'ok' : 'bad'}" role="status">
-    ${burst}<h2>${esc(t(ok ? 'Correct!' : 'Not quite'))}</h2>
+    ${ok ? rainHtml() : ''}${burst}<h2>${esc(t(ok ? 'Correct!' : 'Not quite'))}</h2>
     ${photoHtml(q.picture, false)}
     <p class="lbl">${esc(t('Correct answer'))}</p><p class="name" id="fbName">${l.correctName == null ? '<span class="dots" aria-label="…">…</span>' : esc(l.correctName)}</p>
     ${ok ? '' : `<p class="mine">${esc(t('Your answer'))}: ${esc(l.chosen)}</p>`}
     <button class="btn primary big" id="next" type="button">${esc(t(last ? 'See result' : 'Next'))}</button>
+    <div class="auto" aria-hidden="true"><i style="animation-duration:${AUTO_MS}ms"></i></div>
   </section>`;
 }
 function resultHtml() {
@@ -111,6 +127,7 @@ export function render() {
   page.querySelectorAll('.photo img').forEach(img => img.addEventListener('error', () => img.parentElement.classList.add('broken'), { once: true }));
   if (v === 'quiz' && S.sess.level >= 2) wireTypeahead();
   if (v === 'quiz' || v === 'feedback') preloadAhead();
+  armAuto();
   const f = page.querySelector('#next') || page.querySelector('[data-act=start]') || page.querySelector('[data-act=home]');
   if (f && v !== 'quiz') f.focus({ preventScroll: true });
 }
